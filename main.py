@@ -123,6 +123,13 @@ app.include_router(api_router)
 app.include_router(auth_router)
 
 
+@app.get("/")
+async def root():
+    return {
+        "status": "online",
+        "message": "AI Secretary Bot is running"
+    }
+
 @app.get("/health")
 async def health():
     return {"ok": True}
