@@ -241,6 +241,7 @@ Keyin serverni qayta ishga tushiring. Baza o‘zi yangilanadi (yangi ustun va ja
 python patch_gmail.py       # Mail: Connect Gmail oynasi, Refresh, xatolarni ko‘rsatish
 python patch_register.py    # ro‘yxatdan o‘tish oynasi
 python patch_mailtags.py    # pochta: AI xatlarni Urgent/Important/Normal ga saralaydi
+python patch_repeat.py      # takrorlanuvchi uchrashuvlar (har kuni/hafta/oy)
 ```
 
 Har skript bir marta ishlatiladi, ikkinchi marta ishga tushirsangiz to‘xtaydi. Bu normal.
@@ -273,19 +274,31 @@ Har skript bir marta ishlatiladi, ikkinchi marta ishga tushirsangiz to‘xtaydi.
 
 ## 12. Doimiy ishlashi uchun (Render)
 
-Kompyuter o‘chsa, bot ham to‘xtaydi. Doimiy ishlashi uchun serverga joylashtiring:
+Kompyuter o‘chsa, bot ham to‘xtaydi. Doimiy ishlashi uchun serverga joylashtiring.
 
 1. Kodni GitHub’ga yuklang (`.env` va `.db` siz).
-2. SQLite o‘rniga **PostgreSQL** ishlating (Render’da fayl qayta ishga tushganda o‘chadi), masalan Neon’ning bepul bazasi. `DATABASE_URL=postgresql+asyncpg://user:parol@host/db?ssl=require`
-3. render.com → **Web Service**. Build: `pip install -r requirements.txt`. Start: `uvicorn main:app --host 0.0.0.0 --port $PORT`.
-4. `.env` qiymatlarini Environment bo‘limiga kiriting, `PUBLIC_URL` ga Render manzilini yozing.
-5. Google Cloud’dagi redirect URI’ni Render manziliga almashtiring.
+2. **Baza:** SQLite o‘rniga **PostgreSQL** ishlating (masalan Neon’ning bepul bazasi). Render’da fayl har deploy va qayta ishga tushishda o‘chadi, SQLite’da esa foydalanuvchilar, vazifalar va Google ulanishlari yo‘qolardi. `DATABASE_URL=postgresql+asyncpg://user:parol@host/db?ssl=require`
+3. render.com → **Web Service**. Build: `pip install -r requirements.txt`. Start: `uvicorn main:app --host 0.0.0.0 --port $PORT`. Settings → **Health Check Path**: `/health`.
+4. **Environment** bo‘limiga `.env` qiymatlarini kiriting va qo‘shimcha ikkitasini:
+   ```
+   PUBLIC_URL=https://sizning-xizmat.onrender.com
+   USE_WEBHOOK=true
+   ```
+   `USE_WEBHOOK=true` faqat Render’da qo‘yiladi. Kompyuteringizdagi `.env` ga yozmang.
+5. Google Cloud’dagi redirect URI’ni Render manziliga almashtiring: `https://<manzil>/auth/google/callback`.
+6. Faqat **bitta nusxa** ishlashi kerak (Render’da 1 instance, kompyuteringizda server o‘chiq).
 
-Bepul tarifdagi xizmatlar harakatsiz qolsa «uxlab» qolishi mumkin. Bot uxlasa, eslatmalar ham to‘xtaydi. Tarif shartlarini o‘zingiz tekshiring.
+**Nega webhook?** Polling rejimida ikkita nusxa bir vaqtda ishlasa, Telegram `Conflict: terminated by other getUpdates request` xatosini beradi (Render yangi versiyani ishga tushirganda eski nusxa bir necha soniya ishlab turadi). Webhook rejimida Telegram xabarni serverga o‘zi yuboradi va bu xato bo‘lmaydi.
+
+**Bepul tarifda xizmat «uxlab» qoladi.** Render bepul xizmatlari bir muddat tashqaridan so‘rov kelmasa o‘chib qoladi (log shuni tasdiqlaydi: xizmat ishga tushgandan taxminan 15 daqiqa o‘tib to‘xtagan). Telegram’dan olinadigan polling bu hisobga kirmaydi. Uxlagan xizmatda eslatmalar ham ketmaydi. Yechim: bepul uptime-monitor (UptimeRobot yoki cron-job.org) ochib, `https://<manzil>/health` ga har 5 daqiqada so‘rov yuborishni sozlang. Render bepul soatlari va qoidalarini o‘zingiz tekshiring, ular o‘zgarishi mumkin.
+
+**Kompyuterda sinash uchun** alohida test bot yarating (BotFather’da ikkinchi bot) va uning tokenini lokal `.env` ga yozing. Aks holda lokal server ishga tushganda Render’dagi webhook’ni o‘chirib yuboradi.
+
+**Netlify kerak emas.** Netlify statik sayt uchun, Python bot serveri u yerda ishlamaydi. Mini App ham, API ham bitta manzildan (Render) xizmat qiladi.
 
 ## Cheklovlar va rejalar
 
-- Takrorlanuvchi uchrashuvlar xotirada saqlanadi, lekin kalendarga o‘zi qo‘shilmaydi.
+- Takrorlanuvchi uchrashuvlar (`patch_repeat.py`) keyingi 8 ta (ko‘pi bilan 12 ta) marta uchun alohida yaratiladi. Muddat tugagach «yana 8 hafta qo‘sh» deb so‘rang. Bitta uchrashuvni o‘chirsangiz, faqat o‘sha marta o‘chadi.
 - Xatlarni saralash (`patch_mailtags.py`) bepul Gemini limitidan foydalanadi: har bir xat uchun AI faqat bir marta chaqiriladi, natija server qayta ishga tushguncha eslab qolinadi.
 - Kunlik xabar vaqtlari (08:00, 21:00) hamma uchun bir xil.
 - Migratsiyalar uchun Alembic hali yo‘q: yangi ustunlar avtomatik qo‘shiladi, ustunni o‘chirish yoki nomini o‘zgartirish qo‘lda bajariladi.
